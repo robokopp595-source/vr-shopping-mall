@@ -1,0 +1,359 @@
+
+
+<!DOCTYPE html>
+
+<html lang="ru">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+
+<title>VR Shopping Mall</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#090d1a;color:white;font-family:Arial,sans-serif;overflow:hidden}
+
+#scene{position:fixed;inset:0}
+
+header{position:fixed;top:0;left:0;right:0;z-index:3;padding:14px;background:#10182bdd;display:flex;justify-content:space-between;align-items:center}
+
+header b{color:#80e8ff;font-size:17px}
+
+button{background:#1bafd0;color:white;border:0;border-radius:10px;padding:11px;font-weight:bold;cursor:pointer}
+
+#info{position:fixed;top:70px;left:12px;z-index:3;background:#10182bdc;padding:12px;border-radius:12px;font-size:13px;max-width:230px}
+
+#controls{position:fixed;bottom:20px;left:15px;z-index:3;display:grid;grid-template-columns:repeat(3,48px);gap:5px}
+
+#controls button{height:48px;font-size:21px;background:#233655d9}
+
+#panel{position:fixed;bottom:15px;right:12px;width:235px;max-height:60vh;overflow:auto;background:#111c32f2;border:1px solid #38617a;border-radius:15px;padding:15px;z-index:4;display:none}
+
+#panel h3{margin:0 0 10px}
+
+.item{padding:9px 0;border-bottom:1px solid #34445b}
+
+.item button{display:block;margin-top:6px}
+
+#close{float:right;background:#34445b}
+
+#hint{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#10182bdd;padding:10px;border-radius:10px;font-size:12px;z-index:2;text-align:center}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="scene"></div>
+
+<header>
+
+<b>VR SHOPPING MALL</b>
+
+<button onclick="showCart()">🛒 <span id="count">0</span></button>
+
+</header>
+
+<div id="info">Добро пожаловать! Подойди к магазину и нажми на его витрину.</div>
+
+<div id="controls">
+
+<div></div><button onclick="move(0,-1)">▲</button><div></div>
+
+<button onclick="turn(1)">◀</button>
+
+<button onclick="move(0,1)">▼</button>
+
+<button onclick="turn(-1)">▶</button>
+
+</div>
+
+<div id="hint">На компьютере: W A S D или стрелки. На телефоне: кнопки снизу.</div>
+
+<div id="panel"></div>
+
+<script type="module">
+
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+
+const scene=new THREE.Scene();
+
+scene.background=new THREE.Color(0x10182b);
+
+scene.fog=new THREE.Fog(0x10182b,25,90);
+
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,150);
+
+camera.position.set(0,2,14);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+
+renderer.setSize(innerWidth,innerHeight);
+
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+
+document.getElementById('scene').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x304466,2));
+
+const light=new THREE.DirectionalLight(0xffffff,2);
+
+light.position.set(5,12,8);scene.add(light);
+
+function box(w,h,d,x,y,z,color){
+
+ const m=new THREE.Mesh(
+
+ new THREE.BoxGeometry(w,h,d),
+
+ new THREE.MeshStandardMaterial({color,roughness:.55}));
+
+ m.position.set(x,y,z);scene.add(m);return m;
+
+}
+
+function label(text,x,y,z,color='#ffffff'){
+
+ const c=document.createElement('canvas');
+
+ c.width=512;c.height=128;
+
+ const ctx=c.getContext('2d');
+
+ ctx.fillStyle='#15243c';
+
+ ctx.fillRect(0,0,512,128);
+
+ ctx.fillStyle=color;
+
+ ctx.font='bold 39px Arial';
+
+ ctx.textAlign='center';
+
+ ctx.fillText(text,256,78);
+
+ const tex=new THREE.CanvasTexture(c);
+
+ const mesh=new THREE.Mesh(
+
+ new THREE.PlaneGeometry(5,1.25),
+
+ new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
+
+ mesh.position.set(x,y,z);
+
+ scene.add(mesh);
+
+ return mesh;
+
+}
+
+box(40,.3,60,0,-.15,0,0x66758c);
+
+box(40,.2,60,0,9,0,0x233450);
+
+box(.3,9,60,-20,4.5,0,0x334560);
+
+box(.3,9,60,20,4.5,0,0x334560);
+
+for(let z=-24;z<=24;z+=8){
+
+ box(1,9,1,-18,4.5,z,0x6a7890);
+
+ box(1,9,1,18,4.5,z,0x6a7890);
+
+}
+
+for(let z=-25;z<=25;z+=5){
+
+ const l=new THREE.PointLight(0x80dfff,16,15);
+
+ l.position.set(0,7,z);scene.add(l);
+
+}
+
+box(8,.08,55,0,.03,0,0x283b58);
+
+const shops=[
+
+{name:'FASHION HOUSE',x:-10,z:4,color:0xe39bcb,products:[['Куртка',120],['Кроссовки',85],['Сумка',65]]},
+
+{name:'TECH WORLD',x:10,z:4,color:0x59c9ff,products:[['Смартфон',650],['Наушники',90],['Ноутбук',1100]]},
+
+{name:'BEAUTY LAB',x:-10,z:-13,color:0xd9adff,products:[['Парфюм',95],['Крем',35],['Набор',70]]},
+
+{name:'HOME & LIVING',x:10,z:-13,color:0x8be0ae,products:[['Лампа',45],['Кресло',240],['Декор',30]]}
+
+];
+
+const clickable=[];
+
+shops.forEach((s,i)=>{
+
+ const side=s.x<0?-1:1;
+
+ box(10,5,9,s.x,2.5,s.z,s.color);
+
+ const front=s.z+4.57;
+
+ const glass=box(8,3,.12,s.x,2.2,front,0x243c60);
+
+ glass.material.transparent=true;
+
+ glass.material.opacity=.55;
+
+ glass.userData.shop=i;
+
+ clickable.push(glass);
+
+ label(s.name,s.x,5.5,front+.1);
+
+ for(let j=0;j<3;j++){
+
+ const px=s.x+(j-1)*2.5;
+
+ box(1.8,1.2,1.2,px,1.3,front-.8,
+
+ [0xffd78a,0x9bd9ff,0xf0b5db][j]);
+
+ box(2,.12,1.5,px,.55,front-.8,0xffffff);
+
+ }
+
+});
+
+const raycaster=new THREE.Raycaster();
+
+const pointer=new THREE.Vector2();
+
+renderer.domElement.addEventListener('click',e=>{
+
+ pointer.x=e.clientX/innerWidth*2-1;
+
+ pointer.y=-(e.clientY/innerHeight)*2+1;
+
+ raycaster.setFromCamera(pointer,camera);
+
+ const hit=raycaster.intersectObjects(clickable);
+
+ if(hit.length){
+
+ const obj=hit[0].object;
+
+ if(camera.position.distanceTo(obj.position)<16)
+
+ openShop(obj.userData.shop);
+
+ else document.getElementById('info').textContent='Подойди ближе к магазину.';
+
+ }
+
+});
+
+let cart=[];
+
+const panel=document.getElementById('panel');
+
+window.openShop=i=>{
+
+ const s=shops[i];
+
+ panel.style.display='block';
+
+ panel.innerHTML='<button id="close" onclick="closePanel()">✕</button><h3>'+s.name+'</h3>'+
+
+ s.products.map((p,j)=>'<div class="item">'+p[0]+' — $'+p[1]+'<button onclick="addItem('+i+','+j+')">В корзину</button></div>').join('');
+
+};
+
+window.closePanel=()=>panel.style.display='none';
+
+window.addItem=(i,j)=>{
+
+ cart.push(shops[i].products[j]);
+
+ document.getElementById('count').textContent=cart.length;
+
+ document.getElementById('info').textContent='Товар добавлен в корзину!';
+
+};
+
+window.showCart=()=>{
+
+ panel.style.display='block';
+
+ const total=cart.reduce((a,p)=>a+p[1],0);
+
+ panel.innerHTML='<button id="close" onclick="closePanel()">✕</button><h3>Корзина</h3>'+
+
+ (cart.length?cart.map((p,i)=>'<div class="item">'+p[0]+' — $'+p[1]+' <button onclick="removeItem('+i+')">Удалить</button></div>').join(''):'Корзина пуста')+
+
+ '<h3>Итого: $'+total+'</h3><small>Демонстрационная корзина. Оплата пока не подключена.</small>';
+
+};
+
+window.removeItem=i=>{cart.splice(i,1);document.getElementById('count').textContent=cart.length;showCart()};
+
+let angle=0;
+
+window.turn=d=>{angle+=d*.18;camera.rotation.y=angle};
+
+window.move=(x,z)=>{
+
+ const speed=.65;
+
+ const dx=Math.sin(angle)*z*speed+Math.cos(angle)*x*speed;
+
+ const dz=Math.cos(angle)*z*speed-Math.sin(angle)*x*speed;
+
+ camera.position.x=Math.max(-17,Math.min(17,camera.position.x+dx));
+
+ camera.position.z=Math.max(-27,Math.min(27,camera.position.z+dz));
+
+};
+
+const keys={};
+
+document.addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+
+document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+function animate(){
+
+ requestAnimationFrame(animate);
+
+ if(keys.w||keys.arrowup)move(0,-.12);
+
+ if(keys.s||keys.arrowdown)move(0,.12);
+
+ if(keys.a||keys.arrowleft)turn(.035);
+
+ if(keys.d||keys.arrowright)turn(-.035);
+
+ renderer.render(scene,camera);
+
+}
+
+animate();
+
+window.addEventListener('resize',()=>{
+
+ camera.aspect=innerWidth/innerHeight;
+
+ camera.updateProjectionMatrix();
+
+ renderer.setSize(innerWidth,innerHeight);
+
+});
+
+</script>
+
+</body>
+
+</html>
